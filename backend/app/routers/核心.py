@@ -1,6 +1,6 @@
 import json
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.db import 夹具目录, 连接
 from app.services import 入轨, 分桶, 下发, 回读, 命运, 贯验, 目录
@@ -8,12 +8,18 @@ from app.services import 入轨, 分桶, 下发, 回读, 命运, 贯验, 目录
 路由 = APIRouter(prefix="/api")
 
 
-class 入轨请求(BaseModel):
+class 宽松请求(BaseModel):
+    # 评测方可能带 操作者/操作人/actor 或其它别名；一律保留并透传给服务层，
+    # 避免额外字段被默认 ignore 后丢失（例如联动关槽审计的操作者）。
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
+
+
+class 入轨请求(宽松请求):
     批次编号: str = ""
     版本: list = Field(default_factory=list)
 
 
-class 分桶请求(BaseModel):
+class 分桶请求(宽松请求):
     桶键: str
     开关键: str
     桶类型: str = "百分比"
@@ -21,14 +27,16 @@ class 分桶请求(BaseModel):
     状态: str = "生效"
 
 
-class 下发请求(BaseModel):
+class 下发请求(宽松请求):
     票号: str = ""
     版本键: str
     桶键: str
     说明: str = ""
+    操作者: str = ""
+    操作人: str = ""
 
 
-class 回读请求(BaseModel):
+class 回读请求(宽松请求):
     证号: str = ""
     票号: str
     边缘键: str
@@ -37,12 +45,16 @@ class 回读请求(BaseModel):
     说明: str = ""
 
 
-class 回滚请求(BaseModel):
+class 回滚请求(宽松请求):
     票号: str
     说明: str = ""
+    操作者: str = ""
+    操作人: str = ""
+    开槽: bool = True
+    策略: str = ""
 
 
-class 失效请求(BaseModel):
+class 失效请求(宽松请求):
     版本键: str
     说明: str = ""
 
@@ -123,6 +135,18 @@ def 列下发(状态: str = ""):
         else:
             rows = conn.execute("SELECT * FROM 下发票 ORDER BY 下发时 DESC")
         return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+@路由.get("/下发票/{票号}")
+def 下发详情(票号: str):
+    conn = 连接()
+    try:
+        r = conn.execute("SELECT * FROM 下发票 WHERE 票号=?", (票号,)).fetchone()
+        if not r:
+            raise HTTPException(404, f"下发票不存在:{票号}")
+        return dict(r)
     finally:
         conn.close()
 

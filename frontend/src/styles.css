@@ -318,3 +318,100 @@ td code, .mono {
   .英雄 { min-height: auto; padding-top: 0.4rem }
   .英雄名 { letter-spacing: 0.12em }
 }
+
+/* —— 回滚槽互斥：表单 / 状态灯 / 横幅 / 核证卡 —— */
+.表单 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.8rem;
+  align-items: flex-end;
+  padding: 0.9rem 1rem;
+  margin: 0.6rem 0 1rem;
+  background: var(--块);
+  border: 1px solid var(--线弱);
+  border-radius: 6px;
+}
+.表单 label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  font-size: 0.74rem;
+  color: var(--淡);
+  letter-spacing: 0.04em;
+}
+.表单 input, .表单 select {
+  font: inherit;
+  font-size: 0.86rem;
+  color: var(--墨);
+  padding: 0.42rem 0.55rem;
+  min-width: 11rem;
+  border: 1px solid var(--线);
+  border-radius: 4px;
+  background: #fff;
+}
+.表单 input:focus, .表单 select:focus {
+  outline: 2px solid rgba(20, 184, 166, 0.35);
+  border-color: var(--信);
+}
+.表单 .动作 { display: flex; gap: 0.5rem; flex-wrap: wrap }
+.横幅警 {
+  background: var(--警底);
+  border-left: 4px solid var(--警);
+  color: #5d2c12;
+  padding: 0.7rem 0.95rem;
+  margin: 0.5rem 0 1rem;
+  font-size: 0.88rem;
+  border-radius: 0 4px 4px 0;
+}
+.横幅败 {
+  background: var(--败底);
+  border-left: 4px solid var(--败);
+  color: #641f1f;
+  padding: 0.7rem 0.95rem;
+  margin: 0.5rem 0 1rem;
+  font-size: 0.86rem;
+  border-radius: 0 4px 4px 0;
+  white-space: pre-wrap;
+}
+.横幅通 {
+  background: var(--通底);
+  border-left: 4px solid var(--通);
+  color: #14492d;
+  padding: 0.7rem 0.95rem;
+  margin: 0.5rem 0 1rem;
+  font-size: 0.88rem;
+  border-radius: 0 4px 4px 0;
+}
+.核证格 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.7rem;
+  margin: 0.7rem 0 1rem;
+}
+.核证卡 {
+  background: var(--块);
+  border: 1px solid var(--线弱);
+  border-radius: 6px;
+  padding: 0.75rem 0.9rem;
+}
+.核证卡 .k { font-size: 0.72rem; color: var(--淡); letter-spacing: 0.08em; margin-bottom: 0.35rem }
+.核证卡 .v { font-size: 1.02rem; font-weight: 700; word-break: break-all }
+.灯 { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 0.4rem; vertical-align: middle }
+.灯.开 { background: var(--警); box-shadow: 0 0 0 3px var(--警底); animation: tick-pulse 1.6s infinite }
+.灯.关 { background: var(--通); box-shadow: 0 0 0 3px var(--通底) }
+.灯.无 { background: var(--线) }
+pre.结果 {
+  background: #0b2740;
+  color: #cfe6f5;
+  padding: 0.85rem 1rem;
+  border-radius: 6px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  overflow: auto;
+  max-height: 360px;
+}
+.场景 { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.32rem 0; border-bottom: 1px dashed var(--线弱); font-size: 0.86rem }
+.场景 .名 { flex: 1 }
+.场景 .细 { color: var(--淡); font-family: "IBM Plex Mono", monospace; font-size: 0.74rem }
+

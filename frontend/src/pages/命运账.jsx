@@ -17,10 +17,11 @@ export default function 命运账() {
       {讯 && <p className="讯">{讯}</p>}
       {!rows.length ? <div className="空态">尚无命运条</div> : (
         <table>
-          <thead><tr><th>#</th><th>对象类型</th><th>对象键</th><th>命运</th><th>时刻</th><th>说明</th></tr></thead>
+          <thead><tr><th>#</th><th>对象类型</th><th>对象键</th><th>命运</th><th>操作者</th><th>时刻</th><th>说明</th></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.编号}><td>{r.编号}</td><td>{r.对象类型}</td><td>{r.对象键}</td>
-            <td><span className="徽章 败">{r.命运}</span></td><td>{r.时刻}</td><td>{r.说明}</td></tr>
+            <td><span className={"徽章 " + (r.命运 === "关槽" || r.命运 === "开槽" ? "信" : "败")}>{r.命运}</span></td>
+            <td><b>{r.操作者 || "—"}</b></td><td>{r.时刻}</td><td>{r.说明}</td></tr>
           ))}</tbody>
         </table>
       )}

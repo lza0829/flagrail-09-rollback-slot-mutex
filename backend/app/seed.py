@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS 命运账 (
   对象键 TEXT NOT NULL,
   命运 TEXT NOT NULL,
   时刻 TEXT NOT NULL,
+  操作者 TEXT NOT NULL DEFAULT '',
   说明 TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS 装载批次 (
@@ -70,6 +71,45 @@ CREATE TABLE IF NOT EXISTS 空桩 (
   名 TEXT PRIMARY KEY,
   状态 TEXT NOT NULL DEFAULT '空桩'
 );
+CREATE TABLE IF NOT EXISTS 回滚槽 (
+  槽号 TEXT PRIMARY KEY,
+  开关键 TEXT NOT NULL DEFAULT '',
+  桶键 TEXT NOT NULL DEFAULT '',
+  目标票 TEXT NOT NULL,
+  目标版本键 TEXT NOT NULL DEFAULT '',
+  策略 TEXT NOT NULL DEFAULT '槽内禁发',
+  状态 TEXT NOT NULL DEFAULT '开',
+  槽开关 INTEGER NOT NULL DEFAULT 1,
+  开槽时 TEXT NOT NULL,
+  开槽操作者 TEXT NOT NULL DEFAULT '',
+  基准下发序号 INTEGER NOT NULL DEFAULT 0,
+  基准回读序号 INTEGER NOT NULL DEFAULT 0,
+  关槽时 TEXT NOT NULL DEFAULT '',
+  关槽操作者 TEXT NOT NULL DEFAULT '',
+  关槽审计编号 INTEGER,
+  说明 TEXT NOT NULL DEFAULT '',
+  世代 INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS 关槽审计 (
+  编号 INTEGER PRIMARY KEY AUTOINCREMENT,
+  槽号 TEXT NOT NULL,
+  开关键 TEXT NOT NULL DEFAULT '',
+  目标票 TEXT NOT NULL,
+  操作者 TEXT NOT NULL DEFAULT '',
+  时刻 TEXT NOT NULL,
+  时间戳 TEXT NOT NULL DEFAULT '',
+  原因 TEXT NOT NULL DEFAULT '',
+  策略 TEXT NOT NULL DEFAULT '',
+  关联票号 TEXT NOT NULL DEFAULT '',
+  说明 TEXT NOT NULL DEFAULT ''
+);
+"""
+
+# 一个开关键同时至多一个「开」槽——物化的互斥闸，并发下由部分唯一索引兜底。
+索引 = """
+CREATE UNIQUE INDEX IF NOT EXISTS 唯一开槽 ON 回滚槽(开关键) WHERE 状态='开';
+CREATE INDEX IF NOT EXISTS 槽目标票 ON 回滚槽(目标票);
+CREATE INDEX IF NOT EXISTS 审计目标票 ON 关槽审计(目标票);
 """
 
 
@@ -77,9 +117,18 @@ def 此刻() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _补列(conn, 表: str, 列: str, 定义: str) -> None:
+    已有 = {r["name"] for r in conn.execute(f"PRAGMA table_info({表})").fetchall()}
+    if 列 not in 已有:
+        conn.execute(f"ALTER TABLE {表} ADD COLUMN {列} {定义}")
+
+
 def 初始化库() -> None:
     conn = 连接()
     conn.executescript(建表)
+    # 旧卷迁移：命运账早先没有操作者列。
+    _补列(conn, "命运账", "操作者", "TEXT NOT NULL DEFAULT ''")
+    conn.executescript(索引)
     if conn.execute("SELECT COUNT(*) AS c FROM 站规").fetchone()["c"] == 0:
         for k, v in {
             "站名": "灰度轨",
@@ -88,8 +137,18 @@ def 初始化库() -> None:
             "默认灰度比": "10",
             "回读齐套策略": "全边缘确认才可晋升",
             "骨架": "开关版本入轨→分桶灰度下发→回读确认→失效/回滚互证",
+            # 回滚槽互斥的正确性口径：默认 A「槽内禁发」；可改 B「新发关槽」。
+            "回滚槽互斥策略": "槽内禁发",
+            "回滚槽交错策略": "失败闭",
         }.items():
             conn.execute("INSERT INTO 站规(键, 值) VALUES (?, ?)", (k, v))
+    else:
+        conn.execute(
+            "INSERT OR IGNORE INTO 站规(键, 值) VALUES ('回滚槽互斥策略', '槽内禁发')"
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO 站规(键, 值) VALUES ('回滚槽交错策略', '失败闭')"
+        )
     for name in [
         "分桶比例冲突", "名单与百分比互斥", "回读超时旁置", "半截下发回滚",
         "双版本同键并发", "回读偏差拒升全量", "环境桶隔离", "失效后幽灵回读",
